@@ -3,10 +3,15 @@ from widgets.rounded_button import RoundedButton
 from kivy.uix.image import Image
 from kivy.uix.screenmanager import Screen
 from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.label import Label
+from kivy.graphics import Color, Rectangle
+from kivy.metrics import dp
+from widgets.qr_widget import QRWidget
 
 import os, time, shutil
 
 import settings
+import webserver
 from config import BILDER_DIR
 
 class ImageViewScreen(Screen):
@@ -42,6 +47,18 @@ class ImageViewScreen(Screen):
         self.layout.add_widget(self.btn_delete)
         print("Löschen-Button erstellt und gebunden")
 
+        self.btn_qr = RoundedButton(
+            text="QR",
+            font_size=32,
+            size_hint=(0.2, 0.15),
+            pos_hint={'center_x': 0.5, 'y': 0.05},
+            background_color=(0, 0, 0, 0.5)
+        )
+        self.btn_qr.bind(on_release=self.show_qr)
+        self.layout.add_widget(self.btn_qr)
+
+        self.qr_overlay = self._build_qr_overlay()
+
         self.add_widget(self.layout)
 
         self.current_path = None
@@ -53,6 +70,46 @@ class ImageViewScreen(Screen):
         # Swipe-Erkennung
         self.touch_start_x = None
         self.min_swipe_distance = 10  # Mindestdistanz für Swipe
+
+    def _build_qr_overlay(self):
+        overlay = FloatLayout()
+        with overlay.canvas.before:
+            Color(0, 0, 0, 0.8)
+            rect = Rectangle(pos=overlay.pos, size=overlay.size)
+        overlay.bind(pos=lambda w, v: setattr(rect, 'pos', v),
+                     size=lambda w, v: setattr(rect, 'size', v))
+        overlay.add_widget(Label(
+            text="Zum Herunterladen scannen", font_size=34,
+            size_hint=(1, None), height=dp(50),
+            pos_hint={'center_x': 0.5, 'top': 0.97}))
+        self.qr_widget = QRWidget(size_hint=(None, None),
+                                  size=(dp(300), dp(300)),
+                                  pos_hint={'center_x': 0.5, 'center_y': 0.5})
+        overlay.add_widget(self.qr_widget)
+        overlay.add_widget(Label(
+            text="Tippen zum Schließen", font_size=26,
+            size_hint=(1, None), height=dp(40),
+            pos_hint={'center_x': 0.5, 'y': 0.03}))
+        return overlay
+
+    def show_qr(self, *args):
+        link = webserver.download_url(os.path.basename(self.current_path or ""))
+        if not link or not self.from_gallery:
+            return
+        self.qr_widget.data = link
+        if self.qr_overlay.parent is None:
+            self.layout.add_widget(self.qr_overlay)
+
+    def hide_qr(self):
+        if self.qr_overlay.parent is not None:
+            self.layout.remove_widget(self.qr_overlay)
+
+    def _update_qr_button(self):
+        """QR nur für gespeicherte Fotos, wenn der Webserver läuft."""
+        available = (self.from_gallery and bool(self.current_path)
+                     and webserver.download_url(os.path.basename(self.current_path)) is not None)
+        self.btn_qr.disabled = not available
+        self.btn_qr.opacity = 1 if available else 0
 
     def set_image(self, path, temp=False, from_gallery=False, gallery_images=None, image_index=0):
         print(f"set_image aufgerufen - from_gallery: {from_gallery}, path: {path}")
@@ -86,6 +143,8 @@ class ImageViewScreen(Screen):
             print("Buttons auf 'Speichern' und 'Löschen' gesetzt")
 
         self._apply_delete_permission()
+        self.hide_qr()
+        self._update_qr_button()
 
     def save_photo(self, instance):
         print(f"save_photo aufgerufen - from_gallery: {self.from_gallery}, Button-Text: {self.btn_save.text}")
@@ -133,9 +192,15 @@ class ImageViewScreen(Screen):
             self.manager.current = "photo"
 
     def on_touch_down(self, touch):
+        # Offener QR-Code: Tippen schließt ihn (und löst nichts darunter aus)
+        if self.qr_overlay.parent is not None:
+            self.hide_qr()
+            return True
+
         # Prüfe nur die spezifischen Buttons (nicht alle Widgets)
         if (self.btn_save.collide_point(*touch.pos) or 
-            self.btn_delete.collide_point(*touch.pos)):
+            self.btn_delete.collide_point(*touch.pos) or
+            (not self.btn_qr.disabled and self.btn_qr.collide_point(*touch.pos))):
             print(f"Touch auf Button erkannt")
             return super().on_touch_down(touch)
         
@@ -150,7 +215,8 @@ class ImageViewScreen(Screen):
     def on_touch_up(self, touch):
         # Prüfe nur die spezifischen Buttons (nicht alle Widgets)
         if (self.btn_save.collide_point(*touch.pos) or 
-            self.btn_delete.collide_point(*touch.pos)):
+            self.btn_delete.collide_point(*touch.pos) or
+            (not self.btn_qr.disabled and self.btn_qr.collide_point(*touch.pos))):
             print(f"Touch-Release auf Button")
             return super().on_touch_up(touch)
         
@@ -189,6 +255,8 @@ class ImageViewScreen(Screen):
             self.image_widget.reload()
             # Stelle sicher, dass Buttons korrekt bleiben
             self._update_button_texts()
+            self.hide_qr()
+            self._update_qr_button()
 
     def show_previous_image(self):
         """Zeige vorheriges Bild in der Gallery"""
@@ -200,6 +268,8 @@ class ImageViewScreen(Screen):
             self.image_widget.reload()
             # Stelle sicher, dass Buttons korrekt bleiben
             self._update_button_texts()
+            self.hide_qr()
+            self._update_qr_button()
 
     def _update_button_texts(self):
         """Aktualisiert Button-Texte basierend auf Herkunft"""

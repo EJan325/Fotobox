@@ -174,3 +174,11 @@ def local_ip():
 def url(port=PORT):
     ip = local_ip()
     return f"http://{ip}:{port}" if ip else None
+
+
+def download_url(filename, port=PORT):
+    """Direkter Download-Link für ein gespeichertes Foto (None, wenn nicht möglich)."""
+    base = url(port)
+    if not base or not is_running() or resolve_image(filename) is None:
+        return None
+    return f"{base}/img/{quote(filename)}?dl=1"

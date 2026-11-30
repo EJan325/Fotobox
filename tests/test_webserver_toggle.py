@@ -37,6 +37,23 @@ class StartStopTests(unittest.TestCase):
         self.assertTrue(webserver.start_in_background("127.0.0.1", port))
 
 
+class DownloadUrlTests(unittest.TestCase):
+    def tearDown(self):
+        webserver.stop()
+
+    def test_download_url_needs_running_server_and_existing_image(self):
+        images = webserver.list_images()
+        if not images:
+            self.skipTest("keine Fotos vorhanden")
+        self.assertIsNone(webserver.download_url(images[0]))  # Server aus
+        webserver.start_in_background("127.0.0.1", free_port())
+        link = webserver.download_url(images[0])
+        if webserver.local_ip():
+            self.assertTrue(link.endswith("/img/%s?dl=1" % images[0]))
+        self.assertIsNone(webserver.download_url("../config.py"))
+        self.assertIsNone(webserver.download_url("fehlt.jpg"))
+
+
 class QRTests(unittest.TestCase):
     def test_qr_matrix_built(self):
         from widgets.qr_widget import build_matrix
