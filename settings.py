@@ -12,10 +12,15 @@ DEFAULTS = {
     "allow_delete": True,
     "gallery_bg_color": "#5C4C3E",
     "webserver_enabled": True,
+    "auto_return_enabled": False,
+    "auto_return_seconds": 30,
 }
 
 COUNTDOWN_MIN = 1
 COUNTDOWN_MAX = 30
+AUTO_RETURN_MIN = 5
+AUTO_RETURN_MAX = 300
+AUTO_RETURN_STEP = 5
 
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
 
@@ -47,6 +52,12 @@ def load():
             COUNTDOWN_MIN, min(COUNTDOWN_MAX, data["countdown_seconds"]))
     if isinstance(data.get("allow_delete"), bool):
         _values["allow_delete"] = data["allow_delete"]
+    if isinstance(data.get("auto_return_enabled"), bool):
+        _values["auto_return_enabled"] = data["auto_return_enabled"]
+    seconds = data.get("auto_return_seconds")
+    if isinstance(seconds, int) and not isinstance(seconds, bool):
+        _values["auto_return_seconds"] = max(
+            AUTO_RETURN_MIN, min(AUTO_RETURN_MAX, seconds))
     if isinstance(data.get("webserver_enabled"), bool):
         _values["webserver_enabled"] = data["webserver_enabled"]
     color = normalize_hex(data.get("gallery_bg_color"))

@@ -86,6 +86,28 @@ class SettingsScreen(Screen):
         row.add_widget(self.delete_button)
         content.add_widget(row)
 
+        # --- Automatisch zurück zur Kamera --------------------------------------
+        row = self._row("Bild automatisch schließen")
+        self.auto_button = RoundedButton(text="", font_size=32,
+                                         size_hint_x=None, width=dp(220),
+                                         background_color=(0, 0, 0, 0.5))
+        self.auto_button.bind(on_release=self._toggle_auto_return)
+        row.add_widget(self.auto_button)
+        content.add_widget(row)
+
+        row = self._row("   nach (Sekunden)")
+        auto_minus = RoundedButton(text="-", font_size=40, size_hint_x=None,
+                                   width=dp(70), background_color=(0, 0, 0, 0.5))
+        self.auto_seconds_label = Label(text="", font_size=40, size_hint_x=None,
+                                        width=dp(80))
+        auto_plus = RoundedButton(text="+", font_size=40, size_hint_x=None,
+                                  width=dp(70), background_color=(0, 0, 0, 0.5))
+        auto_minus.bind(on_release=lambda *_: self._change_auto_seconds(-1))
+        auto_plus.bind(on_release=lambda *_: self._change_auto_seconds(+1))
+        for w in (auto_minus, self.auto_seconds_label, auto_plus):
+            row.add_widget(w)
+        content.add_widget(row)
+
         # --- Hintergrundfarbe Galerie ---------------------------------------
         row = self._row("Galerie-Hintergrund (Hex)")
         self.hex_input = TextInput(
@@ -163,6 +185,7 @@ class SettingsScreen(Screen):
     def on_pre_enter(self):
         self.countdown_label.text = str(settings.get("countdown_seconds"))
         self._refresh_delete_button()
+        self._refresh_auto_return()
         self.hex_input.text = settings.get("gallery_bg_color")
         self._update_preview(settings.get("gallery_bg_color"))
         self._refresh_webserver()
@@ -188,6 +211,26 @@ class SettingsScreen(Screen):
     def _toggle_delete(self, *args):
         settings.set("allow_delete", not settings.get("allow_delete"))
         self._refresh_delete_button()
+
+    # --- Automatisch zurück zur Kamera ---
+    def _refresh_auto_return(self):
+        enabled = settings.get("auto_return_enabled")
+        self.auto_button.text = "An" if enabled else "Aus"
+        color = (0.2, 0.55, 0.25, 0.8) if enabled else (0.75, 0.15, 0.15, 0.8)
+        self.auto_button.custom_bg_color = color
+        self.auto_button.bg_color.rgba = color
+        self.auto_seconds_label.text = str(settings.get("auto_return_seconds"))
+        self.auto_seconds_label.opacity = 1 if enabled else 0.4
+
+    def _toggle_auto_return(self, *args):
+        settings.set("auto_return_enabled", not settings.get("auto_return_enabled"))
+        self._refresh_auto_return()
+
+    def _change_auto_seconds(self, direction):
+        value = settings.get("auto_return_seconds") + direction * settings.AUTO_RETURN_STEP
+        value = max(settings.AUTO_RETURN_MIN, min(settings.AUTO_RETURN_MAX, value))
+        settings.set("auto_return_seconds", value)
+        self._refresh_auto_return()
 
     # --- Hex-Farbe ---
     def _update_preview(self, hex_text):

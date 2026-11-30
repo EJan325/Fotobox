@@ -1,5 +1,6 @@
 from widgets.rounded_button import RoundedButton
 
+from kivy.clock import Clock
 from kivy.uix.image import Image
 from kivy.uix.screenmanager import Screen
 from kivy.uix.floatlayout import FloatLayout
@@ -53,6 +54,7 @@ class ImageViewScreen(Screen):
 
         self.add_widget(self.layout)
 
+        self._idle_event = None
         self.current_path = None
         self.pending_name = None
         self.temp = False
@@ -63,6 +65,35 @@ class ImageViewScreen(Screen):
         # Swipe-Erkennung
         self.touch_start_x = None
         self.min_swipe_distance = 10  # Mindestdistanz für Swipe
+
+    # --- Automatisch zurück zur Kamera ---
+    def on_enter(self):
+        self._restart_idle_timer()
+
+    def on_leave(self):
+        self._cancel_idle_timer()
+
+    def _cancel_idle_timer(self):
+        if self._idle_event is not None:
+            self._idle_event.cancel()
+            self._idle_event = None
+
+    def _restart_idle_timer(self):
+        """Startet den Timer neu (bei jedem Betreten und jeder Berührung)."""
+        self._cancel_idle_timer()
+        if settings.get("auto_return_enabled"):
+            self._idle_event = Clock.schedule_once(
+                self._idle_timeout, settings.get("auto_return_seconds"))
+
+    def _idle_timeout(self, dt):
+        self._idle_event = None
+        if self.manager is None or self.manager.current != self.name:
+            return
+        if self.from_gallery:
+            self.manager.current = "photo"
+        else:
+            # Neues Foto wird behalten (nie stillschweigend verlieren)
+            self.save_photo(None)
 
     def _update_qr(self):
         """QR-Code zum Download, wenn der Webserver läuft."""
@@ -166,6 +197,7 @@ class ImageViewScreen(Screen):
             self.manager.current = "photo"
 
     def on_touch_down(self, touch):
+        self._restart_idle_timer()
         # Prüfe nur die spezifischen Buttons (nicht alle Widgets)
         if (self.btn_save.collide_point(*touch.pos) or 
             self.btn_delete.collide_point(*touch.pos)):
@@ -181,6 +213,7 @@ class ImageViewScreen(Screen):
         return super().on_touch_down(touch)
 
     def on_touch_up(self, touch):
+        self._restart_idle_timer()
         # Prüfe nur die spezifischen Buttons (nicht alle Widgets)
         if (self.btn_save.collide_point(*touch.pos) or 
             self.btn_delete.collide_point(*touch.pos)):
