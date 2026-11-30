@@ -13,6 +13,7 @@ from screens.image_screen import ImageViewScreen
 from screens.gallery_screen import GalleryScreen
 from screens.settings_screen import SettingsScreen
 from widgets.gallery_thumbnail import GalleryThumbnail
+import webserver
 
 # Registriere GalleryThumbnail in der Factory
 Factory.register("GalleryThumbnail", cls=GalleryThumbnail)
@@ -21,6 +22,8 @@ Factory.register("GalleryThumbnail", cls=GalleryThumbnail)
 class PhotoBoothApp(App):
 
     def build(self):
+
+        self.web_server = webserver.start_in_background()
 
         Window.fullscreen = 'auto'
 
@@ -43,6 +46,10 @@ class PhotoBoothApp(App):
         )
 
         return sm
+
+    def on_stop(self):
+        if getattr(self, 'web_server', None):
+            self.web_server.shutdown()
 
 
 PhotoBoothApp().run()
