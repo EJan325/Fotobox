@@ -54,6 +54,52 @@ class DownloadUrlTests(unittest.TestCase):
         self.assertIsNone(webserver.download_url("fehlt.jpg"))
 
 
+class PendingPhotoTests(unittest.TestCase):
+    def setUp(self):
+        import shutil, tempfile
+        self.shutil = shutil
+        self.tmp = tempfile.mkdtemp()
+        self.bilder = os.path.join(self.tmp, "bilder")
+        os.makedirs(self.bilder)
+        self.temp_file = os.path.join(self.tmp, "temp.jpg")
+        with open(self.temp_file, "wb") as f:
+            f.write(b"NEWPHOTO")
+        self._orig = webserver.BILDER_DIR
+        webserver.BILDER_DIR = self.bilder
+        self.port = free_port()
+        webserver.start_in_background("127.0.0.1", self.port)
+
+    def tearDown(self):
+        webserver.stop()
+        webserver.clear_pending()
+        webserver.BILDER_DIR = self._orig
+        self.shutil.rmtree(self.tmp)
+
+    def fetch(self, name):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/img/{name}") as r:
+                return r.status, r.read()
+        except Exception as e:
+            return getattr(e, "code", None), b""
+
+    def test_pending_photo_served_then_saved_under_same_name(self):
+        name = "photo_20990101_120000.jpg"
+        self.assertEqual(self.fetch(name)[0], 404)
+        webserver.set_pending(name, self.temp_file)
+        self.assertEqual(self.fetch(name), (200, b"NEWPHOTO"))
+        self.assertNotIn(name, webserver.list_images())  # nicht in der Galerie
+        # "Speichern": Datei wandert in den Bilder-Ordner, Link bleibt gültig
+        self.shutil.move(self.temp_file, os.path.join(self.bilder, name))
+        webserver.clear_pending()
+        self.assertEqual(self.fetch(name), (200, b"NEWPHOTO"))
+
+    def test_cleared_pending_is_gone(self):
+        name = "photo_20990101_120001.jpg"
+        webserver.set_pending(name, self.temp_file)
+        webserver.clear_pending()
+        self.assertEqual(self.fetch(name)[0], 404)
+
+
 class QRTests(unittest.TestCase):
     def test_qr_matrix_built(self):
         from widgets.qr_widget import build_matrix

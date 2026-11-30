@@ -54,6 +54,7 @@ class ImageViewScreen(Screen):
         self.add_widget(self.layout)
 
         self.current_path = None
+        self.pending_name = None
         self.temp = False
         self.from_gallery = False
         self.gallery_images = []  # Liste aller Gallery-Bilder
@@ -64,10 +65,12 @@ class ImageViewScreen(Screen):
         self.min_swipe_distance = 10  # Mindestdistanz für Swipe
 
     def _update_qr(self):
-        """QR-Code nur für gespeicherte Fotos, wenn der Webserver läuft."""
+        """QR-Code zum Download, wenn der Webserver läuft."""
         link = None
-        if self.from_gallery and self.current_path:
-            link = webserver.download_url(os.path.basename(self.current_path))
+        name = self.pending_name if self.temp else (
+            os.path.basename(self.current_path) if self.current_path else None)
+        if name:
+            link = webserver.download_url(name)
         self.qr_widget.data = link or ""
         self.qr_widget.opacity = 1 if link else 0
 
@@ -79,7 +82,16 @@ class ImageViewScreen(Screen):
         self.current_path = path
         self.temp = temp
         self.from_gallery = from_gallery
-        
+
+        # Neues Foto: endgültigen Dateinamen jetzt festlegen, damit der
+        # Download-Link (QR-Code) auch nach dem Speichern gültig bleibt.
+        if temp:
+            self.pending_name = time.strftime("photo_%Y%m%d_%H%M%S.jpg")
+            webserver.set_pending(self.pending_name, path)
+        else:
+            self.pending_name = None
+            webserver.clear_pending()
+
         # Gallery-Navigation Setup
         if from_gallery and gallery_images:
             self.gallery_images = gallery_images
@@ -119,9 +131,10 @@ class ImageViewScreen(Screen):
                 os.makedirs(BILDER_DIR, exist_ok=True)
                 filename = os.path.join(
                     BILDER_DIR,
-                    time.strftime("photo_%Y%m%d_%H%M%S.jpg")
+                    self.pending_name or time.strftime("photo_%Y%m%d_%H%M%S.jpg")
                 )
                 shutil.move(self.current_path, filename)
+            webserver.clear_pending()
             self.manager.current = "photo"
 
     def _apply_delete_permission(self):
@@ -142,6 +155,8 @@ class ImageViewScreen(Screen):
         else:
             print(f"Datei existiert nicht: {self.current_path}")
         
+        webserver.clear_pending()
+
         # Zurück zur Herkunft: Gallery oder Kamera
         if self.from_gallery:
             print("Gehe zurück zur Gallery nach Löschen")

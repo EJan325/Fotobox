@@ -43,8 +43,25 @@ def list_images(directory=None):
     return sorted(names, reverse=True)
 
 
+# Foto, das gerade aufgenommen wurde und noch nicht gespeichert ist:
+# wird unter seinem späteren Dateinamen ausgeliefert (nicht in der Galerie-Liste).
+_pending = {"name": None, "path": None}
+
+
+def set_pending(name, path):
+    _pending["name"], _pending["path"] = name, path
+
+
+def clear_pending():
+    _pending["name"] = _pending["path"] = None
+
+
 def resolve_image(name, directory=None, thumbs=False):
     """Pfad zu einem Bild oder None. Verhindert Pfad-Tricks wie ../."""
+    if (directory is None and name and name == _pending["name"]
+            and _pending["path"] and os.path.isfile(_pending["path"])
+            and not os.path.isfile(os.path.join(BILDER_DIR, name))):
+        return _pending["path"]
     directory = directory or BILDER_DIR
     if (not name or name != os.path.basename(name) or name.startswith(".")
             or not name.lower().endswith(IMAGE_EXTENSIONS)):
