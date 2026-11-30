@@ -53,6 +53,14 @@ class PhotoBoothScreen(Screen):
 
         self.add_widget(self.layout)
 
+    def _set_gallery_visible(self, visible):
+        # Nur die Deckkraft ändern: ein unsichtbarer Button bekommt weiterhin
+        # Berührungen, so bleibt der versteckte Zugang zu den Einstellungen aktiv.
+        self.btn_gallery.opacity = 1 if visible else 0
+
+    def on_pre_enter(self):
+        self._set_gallery_visible(True)
+
     def go_to_gallery(self, *args):
         if self.countdown_event:
             # Versteckter Zugang: während des Countdowns Doppelklick auf
@@ -73,6 +81,7 @@ class PhotoBoothScreen(Screen):
             self.countdown_event = None
         self.countdown_label.text = ''
         self.btn_photo.disabled = False
+        self._set_gallery_visible(True)
 
     def start_countdown(self, instance):
         if self.countdown_event:
@@ -81,6 +90,7 @@ class PhotoBoothScreen(Screen):
         self.countdown_remaining = self.countdown_seconds
         self.countdown_label.text = str(self.countdown_remaining)
         self.btn_photo.disabled = True
+        self._set_gallery_visible(False)
         self._last_gallery_tap = 0
         self.countdown_event = Clock.schedule_interval(self._countdown_step, 1)
 
@@ -101,3 +111,4 @@ class PhotoBoothScreen(Screen):
         image_view.set_image(TEMP_FILE, temp=True)
         self.manager.current = "imageview"
         self.btn_photo.disabled = False
+        self._set_gallery_visible(True)
