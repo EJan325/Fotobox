@@ -115,18 +115,24 @@ class SettingsScreen(Screen):
         row.add_widget(self.web_button)
         content.add_widget(row)
 
+        # Container bleibt immer im Layout; der Inhalt wird ein-/ausgehängt,
+        # die Höhen berechnet Kivy selbst (kein Überlappen mit den Buttons).
+        self.web_wrap = BoxLayout(orientation='vertical', size_hint_y=None)
+        self.web_wrap.bind(minimum_height=self.web_wrap.setter('height'))
+        content.add_widget(self.web_wrap)
+
         self.web_box = BoxLayout(orientation='vertical', spacing=dp(10),
-                                 size_hint_y=None, height=0, opacity=0)
+                                 size_hint_y=None)
+        self.web_box.bind(minimum_height=self.web_box.setter('height'))
         self.web_url_label = Label(text="", font_size=28, size_hint_y=None,
                                    height=dp(50))
         self.qr_widget = QRWidget(size_hint=(None, None),
-                                  size=(dp(300), dp(300)),
-                                  pos_hint={'center_x': 0.5})
-        qr_holder = FloatLayout(size_hint_y=None, height=dp(300))
-        qr_holder.add_widget(self.qr_widget)
+                                  size=(dp(260), dp(260)),
+                                  pos_hint={'center_x': 0.5, 'center_y': 0.5})
+        self.qr_holder = FloatLayout(size_hint_y=None, height=dp(260))
+        self.qr_holder.add_widget(self.qr_widget)
         self.web_box.add_widget(self.web_url_label)
-        self.web_box.add_widget(qr_holder)
-        content.add_widget(self.web_box)
+        self.web_box.add_widget(self.qr_holder)
 
         # --- System ------------------------------------------------------------
         for text, color, callback in (
@@ -216,14 +222,12 @@ class SettingsScreen(Screen):
         self.web_button.custom_bg_color = color
         self.web_button.bg_color.rgba = color
 
-        show = enabled
         if not enabled:
             self.web_url_label.text = ""
             self.qr_widget.data = ""
         elif not webserver.is_running():
             self.web_url_label.text = "Webserver konnte nicht starten"
             self.qr_widget.data = ""
-            show = False
         else:
             address = webserver.url()
             if address:
@@ -233,10 +237,17 @@ class SettingsScreen(Screen):
                 self.web_url_label.text = "Kein Netzwerk verbunden"
                 self.qr_widget.data = ""
         has_qr = bool(self.qr_widget.data)
-        self.web_box.opacity = 1 if (show and (has_qr or self.web_url_label.text)) else 0
-        qr_holder = self.web_box.children[0]
-        qr_holder.height = dp(300) if has_qr else 0
-        self.web_box.height = (dp(50) + (dp(310) if has_qr else 0)) if self.web_box.opacity else 0
+        if has_qr:
+            if self.qr_holder.parent is None:
+                self.web_box.add_widget(self.qr_holder)
+        elif self.qr_holder.parent is not None:
+            self.web_box.remove_widget(self.qr_holder)
+
+        visible = bool(self.web_url_label.text)
+        if visible and self.web_box.parent is None:
+            self.web_wrap.add_widget(self.web_box)
+        elif not visible and self.web_box.parent is not None:
+            self.web_wrap.remove_widget(self.web_box)
 
     def _update_bg(self, *args):
         self.bg_rect.pos = self.pos
