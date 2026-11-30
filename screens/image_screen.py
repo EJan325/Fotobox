@@ -7,8 +7,9 @@ from kivy.uix.floatlayout import FloatLayout
 from kivy.metrics import dp
 from widgets.qr_widget import QRWidget
 
-import os, time, shutil
+import os, time
 
+import durable
 import settings
 import webserver
 from config import BILDER_DIR
@@ -164,7 +165,7 @@ class ImageViewScreen(Screen):
                     BILDER_DIR,
                     self.pending_name or time.strftime("photo_%Y%m%d_%H%M%S.jpg")
                 )
-                shutil.move(self.current_path, filename)
+                durable.move_durably(self.current_path, filename)
             webserver.clear_pending()
             self.manager.current = "photo"
 

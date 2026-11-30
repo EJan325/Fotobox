@@ -7,6 +7,8 @@ from libcamera import Transform
 
 import time
 
+import durable
+
 
 class CameraWidget(Image):
 
@@ -75,3 +77,4 @@ class CameraWidget(Image):
             return
 
         self.picam2.capture_file(path)
+        durable.fsync_file(path)  # Foto sofort auf die SD-Karte schreiben
