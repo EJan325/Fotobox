@@ -121,7 +121,7 @@ class GalleryScreen(Screen):
         super().__init__(**kwargs)
 
         with self.canvas.before:
-            Color(0.9, 0.9, 0.9, 1)
+            Color(0.3608, 0.2980, 0.2431, 1)
             self.bg_rect = Rectangle(pos=self.pos, size=self.size)
 
         self.bind(pos=self._update_bg, size=self._update_bg)
