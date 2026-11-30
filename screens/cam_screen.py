@@ -6,13 +6,19 @@ from kivy.uix.screenmanager import Screen
 from kivy.uix.label import Label
 from kivy.clock import Clock
 
+import time
+
+import settings
 from config import TEMP_FILE
 
 class PhotoBoothScreen(Screen):
+    DOUBLE_TAP_SECONDS = 0.6
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.layout = FloatLayout()
-        self.countdown_seconds = 3
+        self.countdown_seconds = settings.get("countdown_seconds")
+        self._last_gallery_tap = 0
         self.countdown_remaining = 0
         self.countdown_event = None
 
@@ -45,32 +51,37 @@ class PhotoBoothScreen(Screen):
         self.btn_gallery.bind(on_release=self.go_to_gallery)
         self.layout.add_widget(self.btn_gallery)
 
-        self.btn_settings = RoundedButton(
-            text="Einstellungen",
-            font_size=32,
-            size_hint=(0.25, 0.15),
-            pos_hint={'right': 0.95, 'top': 0.95},
-            background_color=(0, 0, 0, 0.5)
-        )
-        self.btn_settings.bind(on_release=self.go_to_settings)
-        self.layout.add_widget(self.btn_settings)
-
         self.add_widget(self.layout)
 
-    def go_to_settings(self, *args):
-        self.manager.current = "settings"
-
     def go_to_gallery(self, *args):
+        if self.countdown_event:
+            # Versteckter Zugang: während des Countdowns Doppelklick auf
+            # "Galerie" bricht das Foto ab und öffnet die Einstellungen.
+            now = time.monotonic()
+            if now - self._last_gallery_tap <= self.DOUBLE_TAP_SECONDS:
+                self._last_gallery_tap = 0
+                self.cancel_countdown()
+                self.manager.current = "settings"
+            else:
+                self._last_gallery_tap = now
+            return
         self.manager.current = "gallery"
+
+    def cancel_countdown(self):
+        if self.countdown_event:
+            Clock.unschedule(self.countdown_event)
+            self.countdown_event = None
+        self.countdown_label.text = ''
+        self.btn_photo.disabled = False
 
     def start_countdown(self, instance):
         if self.countdown_event:
             return  # Countdown läuft schon
+        self.countdown_seconds = settings.get("countdown_seconds")
         self.countdown_remaining = self.countdown_seconds
         self.countdown_label.text = str(self.countdown_remaining)
         self.btn_photo.disabled = True
-        self.btn_gallery.disabled = True
-        self.btn_settings.disabled = True
+        self._last_gallery_tap = 0
         self.countdown_event = Clock.schedule_interval(self._countdown_step, 1)
 
     def _countdown_step(self, dt):
@@ -90,5 +101,3 @@ class PhotoBoothScreen(Screen):
         image_view.set_image(TEMP_FILE, temp=True)
         self.manager.current = "imageview"
         self.btn_photo.disabled = False
-        self.btn_gallery.disabled = False
-        self.btn_settings.disabled = False

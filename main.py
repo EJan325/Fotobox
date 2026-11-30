@@ -1,3 +1,8 @@
+from kivy.config import Config
+
+# Bildschirmtastatur für Texteingaben (z. B. Hex-Farbcode in den Einstellungen)
+Config.set('kivy', 'keyboard_mode', 'systemanddock')
+
 from kivy.app import App
 from kivy.core.window import Window
 from kivy.uix.screenmanager import ScreenManager

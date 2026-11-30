@@ -5,10 +5,14 @@ from kivy.graphics import Color, Rectangle
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
+from kivy.uix.textinput import TextInput
+from kivy.uix.scrollview import ScrollView
+from kivy.metrics import dp
 from kivy.uix.popup import Popup
 from kivy.uix.screenmanager import Screen
 from kivy.app import App
 
+import settings
 from widgets.rounded_button import RoundedButton
 
 
@@ -51,22 +55,124 @@ class SettingsScreen(Screen):
         back_button.bind(on_release=self.go_back)
         root.add_widget(back_button)
 
-        buttons = BoxLayout(
-            orientation='vertical', spacing=20,
-            size_hint=(0.6, 0.55),
-            pos_hint={'center_x': 0.5, 'center_y': 0.4},
+        content = BoxLayout(
+            orientation='vertical', spacing=dp(14), padding=dp(10),
+            size_hint_y=None,
         )
+        content.bind(minimum_height=content.setter('height'))
+
+        # --- Countdown ---------------------------------------------------
+        row = self._row("Countdown (Sekunden)")
+        btn_minus = RoundedButton(text="-", font_size=40, size_hint_x=None,
+                                  width=dp(70), background_color=(0, 0, 0, 0.5))
+        self.countdown_label = Label(text="", font_size=40, size_hint_x=None,
+                                     width=dp(80))
+        btn_plus = RoundedButton(text="+", font_size=40, size_hint_x=None,
+                                 width=dp(70), background_color=(0, 0, 0, 0.5))
+        btn_minus.bind(on_release=lambda *_: self._change_countdown(-1))
+        btn_plus.bind(on_release=lambda *_: self._change_countdown(+1))
+        for w in (btn_minus, self.countdown_label, btn_plus):
+            row.add_widget(w)
+        content.add_widget(row)
+
+        # --- Löschen erlaubt ----------------------------------------------
+        row = self._row("Fotos löschen erlaubt")
+        self.delete_button = RoundedButton(text="", font_size=32,
+                                           size_hint_x=None, width=dp(220),
+                                           background_color=(0, 0, 0, 0.5))
+        self.delete_button.bind(on_release=self._toggle_delete)
+        row.add_widget(self.delete_button)
+        content.add_widget(row)
+
+        # --- Hintergrundfarbe Galerie ---------------------------------------
+        row = self._row("Galerie-Hintergrund (Hex)")
+        self.hex_input = TextInput(
+            multiline=False, font_size=32, size_hint_x=None, width=dp(200),
+            write_tab=False, input_filter=lambda t, u: t if t in "#0123456789abcdefABCDEF" else "",
+            padding=[dp(10), dp(12)],
+        )
+        self.hex_input.bind(text=self._on_hex_text, focus=self._on_hex_focus)
+        self.color_preview = Label(text="", size_hint_x=None, width=dp(70))
+        with self.color_preview.canvas.before:
+            self._preview_color = Color(1, 1, 1, 1)
+            self._preview_rect = Rectangle(pos=self.color_preview.pos,
+                                           size=self.color_preview.size)
+        self.color_preview.bind(
+            pos=lambda w, v: setattr(self._preview_rect, 'pos', v),
+            size=lambda w, v: setattr(self._preview_rect, 'size', v))
+        row.add_widget(self.hex_input)
+        row.add_widget(self.color_preview)
+        content.add_widget(row)
+
+        # --- System ------------------------------------------------------------
         for text, color, callback in (
             ("App beenden", (0, 0, 0, 0.5), self.confirm_quit),
             ("Neustarten", (0.8, 0.5, 0.1, 0.8), self.confirm_reboot),
             ("Ausschalten", (0.75, 0.15, 0.15, 0.8), self.confirm_shutdown),
         ):
-            btn = RoundedButton(text=text, font_size=36, background_color=color)
+            btn = RoundedButton(text=text, font_size=32, size_hint_y=None,
+                                height=dp(80), background_color=color)
             btn.bind(on_release=callback)
-            buttons.add_widget(btn)
-        root.add_widget(buttons)
+            content.add_widget(btn)
+
+        scroll = ScrollView(size_hint=(0.9, 0.72),
+                            pos_hint={'center_x': 0.5, 'y': 0.03},
+                            do_scroll_x=False, bar_width=dp(8))
+        scroll.add_widget(content)
+        root.add_widget(scroll)
 
         self.add_widget(root)
+
+    def _row(self, title):
+        row = BoxLayout(spacing=dp(15), size_hint_y=None, height=dp(80))
+        row.add_widget(Label(text=title, font_size=30, halign='left',
+                             valign='middle'))
+        row.children[0].bind(size=lambda w, s: setattr(w, 'text_size', s))
+        return row
+
+    def on_pre_enter(self):
+        self.countdown_label.text = str(settings.get("countdown_seconds"))
+        self._refresh_delete_button()
+        self.hex_input.text = settings.get("gallery_bg_color")
+        self._update_preview(settings.get("gallery_bg_color"))
+
+    def on_leave(self):
+        self.hex_input.focus = False
+
+    # --- Countdown ---
+    def _change_countdown(self, delta):
+        value = max(settings.COUNTDOWN_MIN,
+                    min(settings.COUNTDOWN_MAX,
+                        settings.get("countdown_seconds") + delta))
+        settings.set("countdown_seconds", value)
+        self.countdown_label.text = str(value)
+
+    # --- Löschen ---
+    def _refresh_delete_button(self):
+        allowed = settings.get("allow_delete")
+        self.delete_button.text = "Ja" if allowed else "Nein"
+        self.delete_button.custom_bg_color = (0.2, 0.55, 0.25, 0.8) if allowed else (0.75, 0.15, 0.15, 0.8)
+        self.delete_button.bg_color.rgba = self.delete_button.custom_bg_color
+
+    def _toggle_delete(self, *args):
+        settings.set("allow_delete", not settings.get("allow_delete"))
+        self._refresh_delete_button()
+
+    # --- Hex-Farbe ---
+    def _update_preview(self, hex_text):
+        valid = settings.normalize_hex(hex_text)
+        self._preview_color.rgba = settings.hex_to_rgba(valid) if valid else (0.3, 0.3, 0.3, 1)
+        self.hex_input.foreground_color = (0, 0, 0, 1) if valid else (0.8, 0, 0, 1)
+
+    def _on_hex_text(self, widget, text):
+        self._update_preview(text)
+        valid = settings.normalize_hex(text)
+        if valid and valid != settings.get("gallery_bg_color"):
+            settings.set("gallery_bg_color", valid)
+
+    def _on_hex_focus(self, widget, focused):
+        if not focused:  # unvollständige Eingabe -> letzten gültigen Wert zeigen
+            widget.text = settings.get("gallery_bg_color")
 
     def _update_bg(self, *args):
         self.bg_rect.pos = self.pos

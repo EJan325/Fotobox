@@ -13,3 +13,5 @@ venv/
 
 # Kivy Logs
 *.log
+# Lokale Einstellungen
+settings.json

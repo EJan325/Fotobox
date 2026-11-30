@@ -6,6 +6,7 @@ from kivy.uix.floatlayout import FloatLayout
 
 import os, time, shutil
 
+import settings
 from config import BILDER_DIR
 
 class ImageViewScreen(Screen):
@@ -84,6 +85,8 @@ class ImageViewScreen(Screen):
             self.btn_delete.text = "Löschen"
             print("Buttons auf 'Speichern' und 'Löschen' gesetzt")
 
+        self._apply_delete_permission()
+
     def save_photo(self, instance):
         print(f"save_photo aufgerufen - from_gallery: {self.from_gallery}, Button-Text: {self.btn_save.text}")
         
@@ -103,7 +106,16 @@ class ImageViewScreen(Screen):
                 shutil.move(self.current_path, filename)
             self.manager.current = "photo"
 
+    def _apply_delete_permission(self):
+        """Gespeicherte Fotos aus der Galerie nur löschbar, wenn erlaubt.
+        Ein neues, noch nicht gespeichertes Foto lässt sich immer verwerfen."""
+        allowed = (not self.from_gallery) or settings.get("allow_delete")
+        self.btn_delete.disabled = not allowed
+        self.btn_delete.opacity = 1 if allowed else 0
+
     def delete_photo(self, instance):
+        if self.btn_delete.disabled:
+            return
         print(f"delete_photo aufgerufen - from_gallery: {self.from_gallery}, Pfad: {self.current_path}")
         
         if os.path.exists(self.current_path):

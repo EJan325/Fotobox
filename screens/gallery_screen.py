@@ -8,6 +8,7 @@ from kivy.metrics import dp
 from kivy.uix.recycleview import RecycleView
 from kivy.graphics import Color, Rectangle
 
+import settings
 from config import BILDER_DIR
 
 import os
@@ -121,7 +122,7 @@ class GalleryScreen(Screen):
         super().__init__(**kwargs)
 
         with self.canvas.before:
-            Color(0.3608, 0.2980, 0.2431, 1)
+            self.bg_color = Color(*settings.hex_to_rgba(settings.get("gallery_bg_color")))
             self.bg_rect = Rectangle(pos=self.pos, size=self.size)
 
         self.bind(pos=self._update_bg, size=self._update_bg)
@@ -142,6 +143,9 @@ class GalleryScreen(Screen):
         root.add_widget(back_button)
 
         self.add_widget(root)
+
+    def on_pre_enter(self):
+        self.bg_color.rgba = settings.hex_to_rgba(settings.get("gallery_bg_color"))
 
     def on_enter(self):
         self.gallery_view.load_images()
