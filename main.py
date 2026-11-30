@@ -6,6 +6,7 @@ from kivy.factory import Factory
 from screens.cam_screen import PhotoBoothScreen
 from screens.image_screen import ImageViewScreen
 from screens.gallery_screen import GalleryScreen
+from screens.settings_screen import SettingsScreen
 from widgets.gallery_thumbnail import GalleryThumbnail
 
 # Registriere GalleryThumbnail in der Factory
@@ -30,6 +31,10 @@ class PhotoBoothApp(App):
 
         sm.add_widget(
             GalleryScreen(name="gallery")
+        )
+
+        sm.add_widget(
+            SettingsScreen(name="settings")
         )
 
         return sm

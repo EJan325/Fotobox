@@ -45,7 +45,20 @@ class PhotoBoothScreen(Screen):
         self.btn_gallery.bind(on_release=self.go_to_gallery)
         self.layout.add_widget(self.btn_gallery)
 
+        self.btn_settings = RoundedButton(
+            text="Einstellungen",
+            font_size=32,
+            size_hint=(0.25, 0.15),
+            pos_hint={'right': 0.95, 'top': 0.95},
+            background_color=(0, 0, 0, 0.5)
+        )
+        self.btn_settings.bind(on_release=self.go_to_settings)
+        self.layout.add_widget(self.btn_settings)
+
         self.add_widget(self.layout)
+
+    def go_to_settings(self, *args):
+        self.manager.current = "settings"
 
     def go_to_gallery(self, *args):
         self.manager.current = "gallery"
@@ -57,6 +70,7 @@ class PhotoBoothScreen(Screen):
         self.countdown_label.text = str(self.countdown_remaining)
         self.btn_photo.disabled = True
         self.btn_gallery.disabled = True
+        self.btn_settings.disabled = True
         self.countdown_event = Clock.schedule_interval(self._countdown_step, 1)
 
     def _countdown_step(self, dt):
@@ -77,3 +91,4 @@ class PhotoBoothScreen(Screen):
         self.manager.current = "imageview"
         self.btn_photo.disabled = False
         self.btn_gallery.disabled = False
+        self.btn_settings.disabled = False
