@@ -5,6 +5,7 @@ Nur Standardbibliothek, läuft als Hintergrund-Thread neben der Kivy-App.
 import html
 import mimetypes
 import os
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
@@ -121,13 +122,55 @@ def create_server(host=HOST, port=PORT, directory=None):
     return ThreadingHTTPServer((host, port), handler)
 
 
+_server = None
+_lock = threading.Lock()
+
+
+def is_running():
+    return _server is not None
+
+
 def start_in_background(host=HOST, port=PORT):
-    """Startet den Server als Daemon-Thread. Gibt den Server oder None zurück."""
+    """Startet den Server als Daemon-Thread. Gibt True zurück, wenn er läuft."""
+    global _server
+    with _lock:
+        if _server is not None:
+            return True
+        try:
+            server = create_server(host, port)
+        except OSError as exc:
+            print(f"Webserver konnte nicht starten (Port {port}): {exc}")
+            return False
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        _server = server
+        print(f"Webserver läuft auf Port {port}")
+        return True
+
+
+def stop():
+    """Beendet den Server und gibt den Port frei."""
+    global _server
+    with _lock:
+        server, _server = _server, None
+    if server is not None:
+        server.shutdown()
+        server.server_close()
+        print("Webserver gestoppt")
+
+
+def local_ip():
+    """IP-Adresse im lokalen Netzwerk (None, wenn keine ermittelbar)."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        server = create_server(host, port)
-    except OSError as exc:
-        print(f"Webserver konnte nicht starten (Port {port}): {exc}")
+        sock.connect(("10.255.255.255", 1))  # sendet nichts, wählt nur die Route
+        ip = sock.getsockname()[0]
+    except OSError:
         return None
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    print(f"Webserver läuft auf Port {port}")
-    return server
+    finally:
+        sock.close()
+    return None if ip.startswith("127.") else ip
+
+
+def url(port=PORT):
+    ip = local_ip()
+    return f"http://{ip}:{port}" if ip else None

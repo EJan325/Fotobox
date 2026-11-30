@@ -11,6 +11,7 @@ DEFAULTS = {
     "countdown_seconds": 3,
     "allow_delete": True,
     "gallery_bg_color": "#5C4C3E",
+    "webserver_enabled": True,
 }
 
 COUNTDOWN_MIN = 1
@@ -46,6 +47,8 @@ def load():
             COUNTDOWN_MIN, min(COUNTDOWN_MAX, data["countdown_seconds"]))
     if isinstance(data.get("allow_delete"), bool):
         _values["allow_delete"] = data["allow_delete"]
+    if isinstance(data.get("webserver_enabled"), bool):
+        _values["webserver_enabled"] = data["webserver_enabled"]
     color = normalize_hex(data.get("gallery_bg_color"))
     if color:
         _values["gallery_bg_color"] = color

@@ -13,6 +13,8 @@ from kivy.uix.screenmanager import Screen
 from kivy.app import App
 
 import settings
+import webserver
+from widgets.qr_widget import QRWidget
 from widgets.rounded_button import RoundedButton
 
 
@@ -104,6 +106,28 @@ class SettingsScreen(Screen):
         row.add_widget(self.color_preview)
         content.add_widget(row)
 
+        # --- Webserver ---------------------------------------------------------
+        row = self._row("Webserver (Fotos im Netzwerk)")
+        self.web_button = RoundedButton(text="", font_size=32,
+                                        size_hint_x=None, width=dp(220),
+                                        background_color=(0, 0, 0, 0.5))
+        self.web_button.bind(on_release=self._toggle_webserver)
+        row.add_widget(self.web_button)
+        content.add_widget(row)
+
+        self.web_box = BoxLayout(orientation='vertical', spacing=dp(10),
+                                 size_hint_y=None, height=0, opacity=0)
+        self.web_url_label = Label(text="", font_size=28, size_hint_y=None,
+                                   height=dp(50))
+        self.qr_widget = QRWidget(size_hint=(None, None),
+                                  size=(dp(300), dp(300)),
+                                  pos_hint={'center_x': 0.5})
+        qr_holder = FloatLayout(size_hint_y=None, height=dp(300))
+        qr_holder.add_widget(self.qr_widget)
+        self.web_box.add_widget(self.web_url_label)
+        self.web_box.add_widget(qr_holder)
+        content.add_widget(self.web_box)
+
         # --- System ------------------------------------------------------------
         for text, color, callback in (
             ("App beenden", (0, 0, 0, 0.5), self.confirm_quit),
@@ -135,6 +159,7 @@ class SettingsScreen(Screen):
         self._refresh_delete_button()
         self.hex_input.text = settings.get("gallery_bg_color")
         self._update_preview(settings.get("gallery_bg_color"))
+        self._refresh_webserver()
 
     def on_leave(self):
         self.hex_input.focus = False
@@ -173,6 +198,45 @@ class SettingsScreen(Screen):
     def _on_hex_focus(self, widget, focused):
         if not focused:  # unvollständige Eingabe -> letzten gültigen Wert zeigen
             widget.text = settings.get("gallery_bg_color")
+
+    # --- Webserver ---
+    def _toggle_webserver(self, *args):
+        enable = not settings.get("webserver_enabled")
+        settings.set("webserver_enabled", enable)
+        if enable:
+            webserver.start_in_background()
+        else:
+            webserver.stop()
+        self._refresh_webserver()
+
+    def _refresh_webserver(self):
+        enabled = settings.get("webserver_enabled")
+        self.web_button.text = "An" if enabled else "Aus"
+        color = (0.2, 0.55, 0.25, 0.8) if enabled else (0.75, 0.15, 0.15, 0.8)
+        self.web_button.custom_bg_color = color
+        self.web_button.bg_color.rgba = color
+
+        show = enabled
+        if not enabled:
+            self.web_url_label.text = ""
+            self.qr_widget.data = ""
+        elif not webserver.is_running():
+            self.web_url_label.text = "Webserver konnte nicht starten"
+            self.qr_widget.data = ""
+            show = False
+        else:
+            address = webserver.url()
+            if address:
+                self.web_url_label.text = address
+                self.qr_widget.data = address
+            else:
+                self.web_url_label.text = "Kein Netzwerk verbunden"
+                self.qr_widget.data = ""
+        has_qr = bool(self.qr_widget.data)
+        self.web_box.opacity = 1 if (show and (has_qr or self.web_url_label.text)) else 0
+        qr_holder = self.web_box.children[0]
+        qr_holder.height = dp(300) if has_qr else 0
+        self.web_box.height = (dp(50) + (dp(310) if has_qr else 0)) if self.web_box.opacity else 0
 
     def _update_bg(self, *args):
         self.bg_rect.pos = self.pos
